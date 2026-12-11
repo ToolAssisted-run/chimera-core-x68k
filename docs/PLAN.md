@@ -178,3 +178,24 @@ in no floppy drive" (a blank SASI image in the Hard disk slot, rom.name naming
 it, natively and in the sandbox) fails with the old fallback, with the
 reported error, and passes with the new; the gate: 29 passed, 0 failed, 1
 skipped (the free machine's legs: no X68K_FREE_ROMS folder here).
+
+## The test script runs Chimera's turbo states check (2026-12-11)
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way. Such a state must
+be the same bytes as one stored after the same frames drawn, or TAStudio's
+state history check reports it as bad. The owner decided that every core's
+test script checks this (user-decided, 2026-12-10). This core already
+passes: `SetRenderingEnabled` is ignored and MAME draws every frame.
+
+The free machine's tests now include `chimera-run --check-turbo-states
+200,400,600` on a project of the first blank floppy of the disk tests, with
+an idle movie and the free firmware: by frame 120 the IPL shows its screen
+for a disk it cannot start, so a picture kept in the state would show. A
+blank hard disk does not do: the screen stays black. It ran against the
+published package of this commit (nightly-2026-11-19, ded2ba37), through
+the gate's own lines with its helpers, not the whole gate, which builds
+MAME twice: the same at all three frames, states of 15,665,972 bytes, 41 s
+for the check's four runs. With a stand-in `chimera-run` that reports a
+difference, the test failed; the core itself was not broken on purpose,
+which needs a build.

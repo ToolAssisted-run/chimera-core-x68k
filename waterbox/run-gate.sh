@@ -167,7 +167,7 @@ fi
 #   X68K_FREE_ROMS   a folder fetch.sh wrote (iplrom.dat, cgrom.dat)
 free="${X68K_FREE_ROMS:-}"
 if [ -z "$free" ] || [ ! -f "$free/iplrom.dat" ] || [ ! -f "$free/cgrom.dat" ]; then
-	report SKIP "free machine: every leg (ten)" "needs X68K_FREE_ROMS, a folder tests/free-rom/fetch.sh wrote"
+	report SKIP "free machine: every leg (eleven)" "needs X68K_FREE_ROMS, a folder tests/free-rom/fetch.sh wrote"
 else
 	freework() { # <dir> [memory]
 		rm -rf "$1"; mkdir -p "$1"
@@ -264,6 +264,29 @@ PY
 		report PASS "free machine: a hard disk goes out as save data" "blank.hdf back unchanged beside SRAM.DAT; without one, SRAM.DAT alone"
 	else
 		report FAIL "free machine: a hard disk goes out as save data" "with: $(ls "$work/free-hdd.out" 2>/dev/null | tr '\n' ' ')- without: $(ls "$work/free-nohdd.out" 2>/dev/null | tr '\n' ' ')"
+	fi
+
+	# A Turbo seek runs frames without drawing them and stores states on the
+	# way: each must be the same bytes as a state stored after the same frames
+	# drawn (Chimera's turbo states check). A project of the first blank disk
+	# above, idle: by frame 120 the IPL shows its screen for a disk it cannot
+	# start (with the blank hard disk the screen stays black).
+	if [ -x "$run" ] && [ -f "$pkg" ]; then
+		python3 - "$config" "$work/free-idle.movie" <<'PY'
+import json, sys
+b = json.load(open(sys.argv[1]))["input"]["buttons"]
+console = sum(1 for n in b if not n.startswith(("P1 ", "P2 ")))
+line = "|    0,    0," + "." * console + "|" + "." * 8 + "|" + "." * 8 + "|\n"
+open(sys.argv[2], "w").write(line * 600)
+PY
+		crun_game "$pkg" "$dw/a.xdf" "$work/free-idle.movie" --settings "$(cat "$dw/settings")" \
+			--firmware cgrom.dat="$free/cgrom.dat" --firmware iplrom.dat="$free/iplrom.dat" \
+			--check-turbo-states 200,400,600 > "$work/free-turbo.log" 2>&1 && turbo_rc=0 || turbo_rc=$?
+		check "free machine: a state stored drawn or not is the same" \
+			"frames 200, 400 and 600 (Turbo seek): $(grep -c ': the same' "$work/free-turbo.log") the same; $(grep -m1 -A1 'differs\|rror' "$work/free-turbo.log" | tr '\n' ' ' | cut -c1-100)" \
+			sh -c "[ $turbo_rc = 0 ] && [ \$(grep -c ': the same' '$work/free-turbo.log') = 3 ]"
+	else
+		report SKIP "free machine: a state stored drawn or not is the same" "no chimera-run at $run, or no package"
 	fi
 fi
 
